@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MapFrame 3D Studio — Минималистичный генератор 3D-карт</title>
+  <link rel="stylesheet" href="/static/vendor/leaflet.css" />
+  <link rel="stylesheet" href="/static/style.css?v=3.1" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/static/vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">M3D</div>
+      <div>
+        <div class="brand-title">MapFrame Studio <span class="ver-pill">v3 Minimal</span></div>
+        <div class="brand-sub">Архитектурный рельеф 18 мм • Bambu Lab A1 + AMS Lite</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-generate" class="btn btn-primary" type="button">
+        <span class="spinner hidden" id="gen-spinner"></span>
+        <span>Сгенерировать 3D</span>
+      </button>
+      <button id="btn-dl-3mf" class="btn btn-accent" type="button" disabled>Скачать .3MF (Bambu Studio)</button>
+      <button id="btn-dl-zip" class="btn btn-secondary" type="button" disabled>Скачать .ZIP (STL)</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Minimalist Controls Panel -->
+    <aside class="sidebar">
+      <section class="panel-card">
+        <h3>01 • Локация и кадр</h3>
+        <div class="search-row">
+          <input type="text" id="search-input" placeholder="Город, улица или место..." />
+          <button id="btn-search" class="btn btn-small" type="button">Найти</button>
+        </div>
+        <div id="search-results" class="search-results hidden"></div>
+
+        <div class="quick-cities">
+          <button class="chip city-chip" type="button"
+            data-lat="55.7298" data-lon="37.6012"
+            data-top="ПАРК ГОРЬКОГО"
+            data-bot="55°43'47&quot; N • 37°36'04&quot; E"
+            data-mode="emerald_parks">Парк Горького (Парки)</button>
+          <button class="chip city-chip" type="button"
+            data-lat="59.9440" data-lon="30.3065"
+            data-top="САНКТ-ПЕТЕРБУРГ"
+            data-bot="59°56'38&quot; N • 30°18'23&quot; E"
+            data-mode="emerald_rivers">Стрелка ВО (Реки)</button>
+          <button class="chip city-chip" type="button"
+            data-lat="55.7639" data-lon="37.5925"
+            data-top="ПАТРИАРШИЕ ПРУДЫ"
+            data-bot="55°45'50&quot; N • 37°35'33&quot; E"
+            data-mode="emerald_parks">Патриаршие пруды</button>
+          <button class="chip city-chip" type="button"
+            data-lat="21.1325" data-lon="-86.7450"
+            data-top="CANCUN"
+            data-bot="21°07'57&quot; N • 86°44'42&quot; W"
+            data-mode="emerald_rivers">Канкун (Море)</button>
+        </div>
+
+        <label class="field-label">
+          <span>Масштаб квадрата: <strong id="val-capture">650 м</strong></span>
+          <input type="range" id="inp-capture" min="250" max="2000" step="25" value="650" />
+        </label>
+
+        <label class="field-label">
+          <span>Поворот улиц: <strong id="val-rotation">0°</strong></span>
+          <input type="range" id="inp-rotation" min="-180" max="180" step="1" value="0" />
+        </label>
+      </section>
+
+      <section class="panel-card">
+        <h3>02 • Стиль рамки и типографика</h3>
+        <div class="segmented" id="frame-style-group">
+          <label class="seg-btn active">
+            <input type="radio" name="frame_style" value="gallery_minimal" checked />
+            <span>Галерея (низкий подиум)</span>
+          </label>
+          <label class="seg-btn">
+            <input type="radio" name="frame_style" value="symmetric_minimal" />
+            <span>Тонкий багет</span>
+          </label>
+        </div>
+
+        <label class="field-label">
+          <span>Заголовок (крупно)</span>
+          <input type="text" id="inp-top-text" value="САНКТ-ПЕТЕРБУРГ" maxlength="55" />
+        </label>
+
+        <label class="field-label">
+          <div class="label-with-btn">
+            <span>Подзаголовок / координаты</span>
+            <span class="quick-fill-btns">
+              <button id="btn-fill-coords" class="link-btn" type="button">Координаты</button>
+              <span class="btn-sep">•</span>
+              <button id="btn-fill-date-coords" class="link-btn" type="button">Дата + Координаты</button>
+            </span>
+          </div>
+          <input type="text" id="inp-bottom-text" value="59°56'38&quot; N • 30°18'23&quot; E" maxlength="55" />
+        </label>
+
+        <div class="field-label">
+          <span>Шрифт заголовка (живое превью)</span>
+          <div id="font-grid" class="font-grid" role="radiogroup" aria-label="Шрифт заголовка">
+            <button type="button" class="font-card active" data-font="modern" aria-checked="true">
+              <span class="font-sample" style="font-family: 'MF_modern', sans-serif;">САНКТ-ПЕТЕРБУРГ</span>
+              <span class="font-name">Montserrat</span>
+            </button>
+            <button type="button" class="font-card" data-font="oswald" aria-checked="false">
+              <span class="font-sample" style="font-family: 'MF_oswald', sans-serif;">САНКТ-ПЕТЕРБУРГ</span>
+              <span class="font-name">Oswald</span>
+            </button>
+            <button type="button" class="font-card" data-font="classic" aria-checked="false">
+              <span class="font-sample" style="font-family: 'MF_classic', serif;">САНКТ-ПЕТЕРБУРГ</span>
+              <span class="font-name">Georgia</span>
+            </button>
+            <button type="button" class="font-card" data-font="comfortaa" aria-checked="false">
+              <span class="font-sample" style="font-family: 'MF_comfortaa', sans-serif;">САНКТ-ПЕТЕРБУРГ</span>
+              <span class="font-name">Comfortaa</span>
+            </button>
+            <button type="button" class="font-card" data-font="russo" aria-checked="false">
+              <span class="font-sample" style="font-family: 'MF_russo', sans-serif;">САНКТ-ПЕТЕРБУРГ</span>
+              <span class="font-name">Russo One</span>
+            </button>
+            <button type="button" class="font-card" data-font="mono" aria-checked="false">
+              <span class="font-sample" style="font-family: 'MF_mono', monospace;">САНКТ-ПЕТЕРБУРГ</span>
+              <span class="font-name">JetBrains Mono</span>
+            </button>
+            <button type="button" class="font-card" data-font="pacifico" aria-checked="false">
+              <span class="font-sample" style="font-family: 'MF_pacifico', cursive;">САНКТ-ПЕТЕРБУРГ</span>
+              <span class="font-name">Pacifico</span>
+            </button>
+            <button type="button" class="font-card" data-font="caveat" aria-checked="false">
+              <span class="font-sample" style="font-family: 'MF_caveat', cursive;">САНКТ-ПЕТЕРБУРГ</span>
+              <span class="font-name">Caveat</span>
+            </button>
+            <button type="button" class="font-card" data-font="romantic" aria-checked="false">
+              <span class="font-sample" style="font-family: 'MF_romantic', cursive;">САНКТ-ПЕТЕРБУРГ</span>
+              <span class="font-name">Lobster</span>
+            </button>
+          </div>
+        </div>
+
+        <label class="field-label">
+          <span>Шрифт подзаголовка / координат</span>
+          <select id="inp-subtitle-font">
+            <option value="" selected>Авто-пара (рекомендуется)</option>
+            <option value="mono">JetBrains Mono (лучший для координат)</option>
+            <option value="modern">Montserrat (чистый для координат)</option>
+            <option value="oswald">Oswald</option>
+            <option value="classic">Georgia</option>
+            <option value="comfortaa">Comfortaa</option>
+            <option value="russo">Russo One</option>
+            <option value="pacifico">Pacifico</option>
+            <option value="caveat">Caveat</option>
+            <option value="romantic">Lobster</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="panel-card">
+        <h3>03 • Метка точки</h3>
+        <div class="segmented segmented-3" id="marker-style-group">
+          <label class="seg-btn active">
+            <input type="radio" name="marker_style" value="heart_modern" checked />
+            <span>Сердце</span>
+          </label>
+          <label class="seg-btn">
+            <input type="radio" name="marker_style" value="pin_minimal" />
+            <span>Пин-точка</span>
+          </label>
+          <label class="seg-btn">
+            <input type="radio" name="marker_style" value="none" />
+            <span>Без метки</span>
+          </label>
+        </div>
+        <div id="marker-controls">
+          <div class="hint-row">
+            <span>Кликните на карту или перетащите метку •</span>
+            <button id="btn-heart-center" class="link-btn" type="button">в центр</button>
+          </div>
+          <label class="field-label">
+            <span>Размер метки: <strong id="val-heart-size">14 мм</strong></span>
+            <input type="range" id="inp-heart-size" min="8" max="24" step="1" value="14" />
+          </label>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <h3>04 • Палитра и пластик (AMS Lite)</h3>
+
+        <div class="preset-chips" id="preset-chips">
+          <button type="button" class="preset-chip active"
+            data-preset="gallery_bw"
+            data-frame="black" data-text="white" data-marker="red" data-mode="classic_bw">
+            <span class="mini-dots"><i style="background:#18181b"></i><i style="background:#f4f4f5"></i><i style="background:#d92027"></i></span>
+            <span>Галерея Ч/Б</span>
+          </button>
+          <button type="button" class="preset-chip"
+            data-preset="park_walnut"
+            data-frame="brown" data-text="white" data-marker="red" data-mode="emerald_parks">
+            <span class="mini-dots"><i style="background:#4a2c18"></i><i style="background:#0c6e58"></i><i style="background:#d92027"></i></span>
+            <span>Парк • Орех</span>
+          </button>
+          <button type="button" class="preset-chip"
+            data-preset="scandi_white"
+            data-frame="white" data-text="black" data-marker="red" data-mode="classic_bw">
+            <span class="mini-dots"><i style="background:#f4f4f5"></i><i style="background:#18181b"></i><i style="background:#d92027"></i></span>
+            <span>Сканди Белая</span>
+          </button>
+          <button type="button" class="preset-chip"
+            data-preset="embankment"
+            data-frame="black" data-text="white" data-marker="red" data-mode="emerald_rivers">
+            <span class="mini-dots"><i style="background:#18181b"></i><i style="background:#0c6e58"></i><i style="background:#d92027"></i></span>
+            <span>Набережная</span>
+          </button>
+        </div>
+
+        <div class="segmented segmented-3" id="map-mode-group">
+          <label class="seg-btn active">
+            <input type="radio" name="map_mode" value="classic_bw" checked />
+            <span>Ч/Б</span>
+          </label>
+          <label class="seg-btn">
+            <input type="radio" name="map_mode" value="emerald_rivers" />
+            <span>Реки (Изумруд)</span>
+          </label>
+          <label class="seg-btn">
+            <input type="radio" name="map_mode" value="emerald_parks" />
+            <span>Парки (Изумруд)</span>
+          </label>
+        </div>
+
+        <div class="swatch-rows">
+          <div class="swatch-row">
+            <span class="swatch-label">Цвет рамки и задника</span>
+            <div class="swatch-group" id="swatches-frame" data-role="frame_color">
+              <button type="button" class="swatch-btn active" data-color="black" style="--sw:#18181b" title="Чёрный"></button>
+              <button type="button" class="swatch-btn swatch-light" data-color="white" style="--sw:#f4f4f5" title="Белый"></button>
+              <button type="button" class="swatch-btn" data-color="brown" style="--sw:#4a2c18" title="Коричневый (Орех)"></button>
+              <button type="button" class="swatch-btn" data-color="emerald" style="--sw:#0c6e58" title="Изумрудный"></button>
+              <button type="button" class="swatch-btn" data-color="red" style="--sw:#d92027" title="Красный"></button>
+            </div>
+          </div>
+
+          <div class="swatch-row">
+            <span class="swatch-label">Цвет надписи</span>
+            <div class="swatch-group" id="swatches-text" data-role="text_color">
+              <button type="button" class="swatch-btn" data-color="black" style="--sw:#18181b" title="Чёрный"></button>
+              <button type="button" class="swatch-btn swatch-light active" data-color="white" style="--sw:#f4f4f5" title="Белый"></button>
+              <button type="button" class="swatch-btn" data-color="brown" style="--sw:#4a2c18" title="Коричневый (Орех)"></button>
+              <button type="button" class="swatch-btn" data-color="emerald" style="--sw:#0c6e58" title="Изумрудный"></button>
+              <button type="button" class="swatch-btn" data-color="red" style="--sw:#d92027" title="Красный"></button>
+            </div>
+          </div>
+
+          <div class="swatch-row">
+            <span class="swatch-label">Цвет метки</span>
+            <div class="swatch-group" id="swatches-marker" data-role="marker_color">
+              <button type="button" class="swatch-btn" data-color="black" style="--sw:#18181b" title="Чёрный"></button>
+              <button type="button" class="swatch-btn swatch-light" data-color="white" style="--sw:#f4f4f5" title="Белый"></button>
+              <button type="button" class="swatch-btn" data-color="brown" style="--sw:#4a2c18" title="Коричневый (Орех)"></button>
+              <button type="button" class="swatch-btn" data-color="emerald" style="--sw:#0c6e58" title="Изумрудный"></button>
+              <button type="button" class="swatch-btn active" data-color="red" style="--sw:#d92027" title="Красный"></button>
+            </div>
+          </div>
+        </div>
+
+        <div id="contrast-hint" class="contrast-hint hidden"></div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="inp-backplate" checked />
+          <span>Задняя крышка в цвет рамки</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="inp-exclude-marker" />
+          <span>Без метки в .3MF (печатаю партией в запас)</span>
+        </label>
+
+        <div id="ams-note-box" class="ams-note-box ams-ok">
+          AMS Lite: 3 катушки • печать за 1 запуск без ручной замены
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <h3>05 • Габариты и печать (0.4 мм)</h3>
+        <label class="field-label">
+          <span>Размер окна карты</span>
+          <select id="inp-window-mm">
+            <option value="90">Компакт (окно 90 мм • 106×124 мм)</option>
+            <option value="110" selected>Стандарт (окно 110 мм • 126×144 мм)</option>
+            <option value="130">Крупная (окно 130 мм • 146×164 мм)</option>
+          </select>
+        </label>
+        <label class="field-label">
+          <span>Высота зданий: <strong id="val-bldg-mult">1.0×</strong></span>
+          <input type="range" id="inp-bldg-mult" min="0.5" max="2.0" step="0.1" value="1.0" />
+        </label>
+        <label class="field-label">
+          <span>Мин. ширина улиц: <strong id="val-road-mm">0.85 мм</strong></span>
+          <input type="range" id="inp-road-mm" min="0.70" max="1.40" step="0.05" value="0.85" />
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="inp-minor-paths" checked />
+          <span>Включать дворовые проезды</span>
+        </label>
+      </section>
+    </aside>
+
+    <!-- Main Gallery Viewports -->
+    <section class="viewports">
+      <div class="pane map-pane">
+        <div class="pane-header">
+          <span>Карта местности</span>
+          <span class="pane-tip">Двигайте карту под рамку • Метка перетаскивается</span>
+        </div>
+        <div id="map"></div>
+      </div>
+
+      <div class="pane preview-pane">
+        <div class="pane-header">
+          <span>3D-макет рамки</span>
+          <div class="cam-controls">
+            <button id="btn-cam-iso" class="btn-mini" type="button">Изометрия</button>
+            <button id="btn-cam-front" class="btn-mini" type="button">Спереди</button>
+            <button id="btn-cam-back" class="btn-mini" type="button">Сзади</button>
+            <button id="btn-cam-explode" class="btn-mini" type="button">Разобрать</button>
+            <button id="btn-snapshot" class="btn-mini btn-mini-accent" type="button" title="Скачать чистый PNG-рендер для отправки клиенту">Фото макета</button>
+          </div>
+        </div>
+        <div id="viewer-3d"></div>
+        <div id="viewer-overlay" class="viewer-overlay hidden">Собираем 3D-модель...</div>
+
+        <div class="stats-bar" id="stats-bar">
+          <div class="stat-pill"><span class="k">Габариты</span><strong id="st-dims">126×144×18 мм</strong></div>
+          <div class="stat-pill"><span class="k">Объекты</span><strong id="st-objects">—</strong></div>
+          <div class="stat-pill"><span class="k">Пластик</span><strong id="st-weight">— г</strong></div>
+          <div class="stat-pill"><span class="k">Себестоимость</span><strong id="st-cost">— ₽</strong></div>
+          <div class="stat-pill"><span class="k">Время A1</span><strong id="st-time">—</strong></div>
+          <div class="stat-pill"><span class="k">Смен AMS</span><strong id="st-swaps">—</strong></div>
+        </div>
+        <div id="parts-legend" class="parts-legend"></div>
+        <div id="warnings-box" class="warnings-box hidden"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/vendor/leaflet.js"></script>
+  <script type="module" src="/static/app.js?v=3.2"></script>
+</body>
+</html>
